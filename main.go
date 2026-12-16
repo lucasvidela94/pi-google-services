@@ -469,6 +469,9 @@ func decompressGzipLimited(data []byte, path string, mode os.FileMode, limit int
 		return fmt.Errorf("decompress: %w", err)
 	}
 	if n > limit {
+		// En Windows os.Remove falla si el archivo sigue abierto, así que
+		// se cierra primero explícitamente (el defer Close posterior es inofensivo).
+		_ = out.Close()
 		_ = os.Remove(path)
 		return fmt.Errorf("decompress: %d bytes exceden el límite de %d: asset inesperado, se aborta", n, limit)
 	}

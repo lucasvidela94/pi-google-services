@@ -109,7 +109,21 @@ func (s *Service) CreateEvent(ctx context.Context, calendarID string, event *gca
 	return created, nil
 }
 
-// UpdateEvent patches an existing event.
+// GetEvent returns a single event by ID.
+func (s *Service) GetEvent(ctx context.Context, calendarID, eventID string) (*gcal.Event, error) {
+	if calendarID == "" {
+		calendarID = "primary"
+	}
+	event, err := s.svc.Events.Get(calendarID, eventID).Context(ctx).Do()
+	if err != nil {
+		return nil, fmt.Errorf("get event: %w", err)
+	}
+	return event, nil
+}
+
+// UpdateEvent patches an existing event. Callers should start from the event
+// returned by GetEvent: gcal.Event has no omitempty on scalar fields, so a
+// freshly built Event would send "" for every unset field and wipe them.
 func (s *Service) UpdateEvent(ctx context.Context, calendarID, eventID string, event *gcal.Event) (*gcal.Event, error) {
 	if calendarID == "" {
 		calendarID = "primary"

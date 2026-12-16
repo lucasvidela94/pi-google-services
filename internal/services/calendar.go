@@ -67,7 +67,7 @@ func (s *CalendarService) Tools() []mcp.ToolDefinition {
 		},
 		{
 			Name:        "update-event",
-			Description: "Update an existing calendar event",
+			Description: "Update an existing calendar event. Use this to move/reschedule an event instead of deleting and recreating it: the event keeps its ID, attendees and Meet link",
 			InputSchema: mcp.InputSchema{
 				Type: "object",
 				Properties: map[string]mcp.PropertySchema{
@@ -250,7 +250,13 @@ func (s *CalendarService) handleUpdateEvent(ctx context.Context, params json.Raw
 		return nil, &mcp.RPCError{Code: -32602, Message: "eventId required"}
 	}
 
-	event := &gcal.Event{Id: args.EventID}
+	// Start from the stored event so untouched fields (title, attendees,
+	// location, Meet link) survive the PATCH: gcal.Event sends "" for every
+	// unset scalar field.
+	event, err := s.api.GetEvent(ctx, args.CalendarID, args.EventID)
+	if err != nil {
+		return nil, &mcp.RPCError{Code: -32603, Message: "Failed to get event", Data: err.Error()}
+	}
 	if args.Summary != "" {
 		event.Summary = args.Summary
 	}
@@ -388,7 +394,7 @@ func formatEvents(events []*calendar.EventSummary) string {
 	}
 	var b strings.Builder
 	for i, e := range events {
-		fmt.Fprintf(&b, "%d. %s\n   📅 %s → %s", i+1, e.Summary, e.Start, e.End)
+		fmt.Fprintf(&b, "%d. %s\n   🆔 %s\n   📅 %s → %s", i+1, e.Summary, e.ID, e.Start, e.End)
 		if e.Description != "" {
 			desc := strings.ReplaceAll(e.Description, "\n", "\n   ")
 			fmt.Fprintf(&b, "\n   📝 %s", desc)

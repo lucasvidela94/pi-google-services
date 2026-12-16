@@ -3,8 +3,11 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/sombi/pi-google-services/internal/calendar"
 )
 
 // We test the service layer by using its tool definitions and handler routing.
@@ -50,6 +53,47 @@ func TestCalendarServiceHandle_UnknownTool(t *testing.T) {
 	_, err := cs.Handle(context.TODO(), "nonexistent", nil)
 	if err == nil || err.Code != -32601 {
 		t.Errorf("expected -32601 error, got %+v", err)
+	}
+}
+
+// TestFormatEvents ensures event listings expose the event ID, so agents can
+// pass it to update-event/delete-event instead of recreating the event.
+func TestFormatEvents(t *testing.T) {
+	tests := []struct {
+		name     string
+		events   []*calendar.EventSummary
+		contains []string
+	}{
+		{
+			name:     "empty list",
+			events:   nil,
+			contains: []string{"No events found."},
+		},
+		{
+			name: "event shows ID, times and fields",
+			events: []*calendar.EventSummary{
+				{
+					ID:          "abc123",
+					Summary:     "Reunión",
+					Start:       "Thu Dec 17 10:00 +07",
+					End:         "Thu Dec 17 11:00 +07",
+					Description: "Notas",
+					Location:    "Oficina",
+				},
+			},
+			contains: []string{"Reunión", "abc123", "Thu Dec 17 10:00 +07", "Notas", "Oficina"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := formatEvents(tt.events)
+			for _, want := range tt.contains {
+				if !strings.Contains(got, want) {
+					t.Errorf("formatEvents output missing %q:\n%s", want, got)
+				}
+			}
+		})
 	}
 }
 

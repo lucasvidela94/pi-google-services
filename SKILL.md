@@ -49,11 +49,13 @@ Arguments:
 - `calendarId` — target calendar (default: primary)
 
 ### `update-event`
-Modify an existing event.
+Modify an existing event. To move/reschedule an event, use this instead of
+deleting and recreating it — the event keeps its ID, attendees and Meet link.
 
 Examples:
 - "cambiá la reunión de mañana a las 16"
 - "renombrá el evento de la cena a 'Cena con amigos'"
+- "mové la reunión del lunes al martes a las 10"
 
 Arguments:
 - `eventId` (required) — event to modify

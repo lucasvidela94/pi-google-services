@@ -174,6 +174,29 @@ func (s *Service) UpdateTask(ctx context.Context, taskListID, taskID, title, not
 	return updated, nil
 }
 
+// MoveTask moves a task to another task list or to another position within
+// its current list; parent and previous place it among sibling tasks.
+func (s *Service) MoveTask(ctx context.Context, taskListID, taskID, destinationTaskListID, parent, previous string) (*tasks.Task, error) {
+	if taskListID == "" {
+		taskListID = "@default"
+	}
+	call := s.tasks.Move(taskListID, taskID)
+	if destinationTaskListID != "" {
+		call = call.DestinationTasklist(destinationTaskListID)
+	}
+	if parent != "" {
+		call = call.Parent(parent)
+	}
+	if previous != "" {
+		call = call.Previous(previous)
+	}
+	moved, err := call.Context(ctx).Do()
+	if err != nil {
+		return nil, fmt.Errorf("move task: %w", err)
+	}
+	return moved, nil
+}
+
 // CompleteTask marks a task as done.
 func (s *Service) CompleteTask(ctx context.Context, taskListID, taskID string) (*tasks.Task, error) {
 	if taskListID == "" {

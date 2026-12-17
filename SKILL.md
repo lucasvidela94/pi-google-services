@@ -231,6 +231,21 @@ Arguments:
 - `status` — new status: needsAction or completed
 - `taskListId` — target list (default: @default)
 
+### `move-task`
+Move a task to another task list or to another position within its list
+(parent/previous) without deleting and recreating it.
+
+Examples:
+- "перенеси задачу в список B"
+- "move task X to the top of list B"
+
+Arguments:
+- `taskId` (required) — task to move (ID from `list-tasks`)
+- `destinationTaskListId` — destination list; omit to move within the current list
+- `parent` — new parent task ID; omit for top level
+- `previous` — new previous sibling task ID; omit for first position
+- `taskListId` — source list (default: @default)
+
 ### `complete-task`
 Mark a task as done.
 

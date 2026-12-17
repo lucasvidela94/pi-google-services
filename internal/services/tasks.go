@@ -76,6 +76,21 @@ func (s *TasksService) Tools() []mcp.ToolDefinition {
 			},
 		},
 		{
+			Name:        "move-task",
+			Description: "Move a task to another task list or to another position within its list (parent/previous) without deleting and recreating it",
+			InputSchema: mcp.InputSchema{
+				Type: "object",
+				Properties: map[string]mcp.PropertySchema{
+					"taskListId":            {Type: "string", Description: "Source task list ID (default: @default)"},
+					"taskId":                {Type: "string", Description: "Task ID to move"},
+					"destinationTaskListId": {Type: "string", Description: "Destination task list ID; omit to move within the current list"},
+					"parent":                {Type: "string", Description: "New parent task ID; omit for top level"},
+					"previous":              {Type: "string", Description: "New previous sibling task ID; omit for first position"},
+				},
+				Required: []string{"taskId"},
+			},
+		},
+		{
 			Name:        "complete-task",
 			Description: "Mark a task as completed",
 			InputSchema: mcp.InputSchema{
@@ -112,6 +127,8 @@ func (s *TasksService) Handle(ctx context.Context, toolName string, params json.
 		return s.handleCreateTask(ctx, params)
 	case "update-task":
 		return s.handleUpdateTask(ctx, params)
+	case "move-task":
+		return s.handleMoveTask(ctx, params)
 	case "complete-task":
 		return s.handleCompleteTask(ctx, params)
 	case "delete-task":
@@ -237,6 +254,32 @@ func (s *TasksService) handleUpdateTask(ctx context.Context, params json.RawMess
 		dueInfo = fmt.Sprintf("\n   Due: %s", updated.Due)
 	}
 	return contentResponse(fmt.Sprintf("✅ Task updated: %s%s\n   ID: %s", updated.Title, dueInfo, updated.Id)), nil
+}
+
+func (s *TasksService) handleMoveTask(ctx context.Context, params json.RawMessage) (interface{}, *mcp.RPCError) {
+	var args struct {
+		TaskListID            string `json:"taskListId"`
+		TaskID                string `json:"taskId"`
+		DestinationTaskListID string `json:"destinationTaskListId"`
+		Parent                string `json:"parent"`
+		Previous              string `json:"previous"`
+	}
+	if err := json.Unmarshal(params, &args); err != nil {
+		return nil, &mcp.RPCError{Code: -32602, Message: "Invalid arguments", Data: err.Error()}
+	}
+	if args.TaskID == "" {
+		return nil, &mcp.RPCError{Code: -32602, Message: "taskId required"}
+	}
+	if args.DestinationTaskListID == "" && args.Parent == "" && args.Previous == "" {
+		return nil, &mcp.RPCError{Code: -32602, Message: "at least one of destinationTaskListId, parent, previous required"}
+	}
+
+	moved, err := s.api.MoveTask(ctx, args.TaskListID, args.TaskID, args.DestinationTaskListID, args.Parent, args.Previous)
+	if err != nil {
+		return nil, &mcp.RPCError{Code: -32603, Message: "Failed to move task", Data: err.Error()}
+	}
+
+	return contentResponse(fmt.Sprintf("✅ Task moved: %s\n   ID: %s", moved.Title, moved.Id)), nil
 }
 
 func (s *TasksService) handleCompleteTask(ctx context.Context, params json.RawMessage) (interface{}, *mcp.RPCError) {

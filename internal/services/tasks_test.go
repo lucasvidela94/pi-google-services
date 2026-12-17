@@ -42,6 +42,39 @@ func TestUpdateTaskHandleValidation(t *testing.T) {
 	}
 }
 
+func TestMoveTaskHandleValidation(t *testing.T) {
+	svc := NewTasks(&tasks.Service{})
+
+	tests := []struct {
+		name    string
+		params  string
+		wantErr string
+	}{
+		{
+			name:    "missing taskId",
+			params:  `{"destinationTaskListId":"list-2"}`,
+			wantErr: "taskId required",
+		},
+		{
+			name:    "no move parameters",
+			params:  `{"taskId":"task-123"}`,
+			wantErr: "at least one of destinationTaskListId, parent, previous required",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, rpcErr := svc.Handle(context.Background(), "move-task", json.RawMessage(tt.params))
+			if rpcErr == nil {
+				t.Fatal("expected RPC error, got nil")
+			}
+			if !strings.Contains(rpcErr.Message, tt.wantErr) {
+				t.Errorf("RPC error message = %q, want containing %q", rpcErr.Message, tt.wantErr)
+			}
+		})
+	}
+}
+
 func TestUpdateTaskToolSchema(t *testing.T) {
 	svc := NewTasks(&tasks.Service{})
 

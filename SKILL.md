@@ -47,18 +47,22 @@ Arguments:
 - `description` — event description
 - `location` — event location
 - `calendarId` — target calendar (default: primary)
+- `colorId` — event color ID (1-11); see `list-event-colors` for names and hex values
 
 ### `update-event`
-Modify an existing event.
+Modify an existing event. To move/reschedule an event, use this instead of
+deleting and recreating it — the event keeps its ID, attendees and Meet link.
 
 Examples:
 - "cambiá la reunión de mañana a las 16"
 - "renombrá el evento de la cena a 'Cena con amigos'"
+- "mové la reunión del lunes al martes a las 10"
 
 Arguments:
 - `eventId` (required) — event to modify
-- `summary`, `startTime`, `endTime` — fields to update
+- `summary`, `startTime`, `endTime`, `location` — fields to update
 - `calendarId` — target calendar (default: primary)
+- `colorId` — recolor the event (1-11); see `list-event-colors`
 
 ### `delete-event`
 Remove an event.
@@ -99,6 +103,13 @@ Examples:
 Arguments:
 - `timeMin`, `timeMax` — range to check
 - `calendarIds` — comma-separated calendar IDs
+
+### `list-event-colors`
+List the global event color palette: colorId, UI name and hex background.
+
+Examples:
+- "qué colores puedo usar en eventos?"
+- "lista la paleta de colores de eventos"
 
 ## Gmail tools
 
@@ -199,8 +210,42 @@ Examples:
 Arguments:
 - `title` (required) — task title
 - `taskListId` — target list (default: @default)
+- `parent` — parent task ID; makes the new task a subtask of it
 - `notes` — optional description
 - `dueDate` — due date (YYYY-MM-DD)
+
+### `update-task`
+Update an existing task in place. To move a task to another date,
+use this instead of deleting and recreating it — the task keeps its ID,
+notes and status unless you change them. Google Tasks records date only:
+the time portion of a datetime due is discarded by the API.
+
+Examples:
+- "move task X to 2026-12-25"
+- "move task X to 2026-12-25 18:00 in list B"
+
+Arguments:
+- `taskId` (required) — task to update (ID from `list-tasks`)
+- `dueDate` — new due date (YYYY-MM-DD) or RFC 3339 datetime; moves the task in place
+- `title` — new title
+- `notes` — new notes
+- `status` — new status: needsAction or completed
+- `taskListId` — target list (default: @default)
+
+### `move-task`
+Move a task to another task list or to another position within its list
+(parent/previous) without deleting and recreating it.
+
+Examples:
+- "move task X to list B"
+- "move task X to the top of list B"
+
+Arguments:
+- `taskId` (required) — task to move (ID from `list-tasks`)
+- `destinationTaskListId` — destination list; omit to move within the current list
+- `parent` — new parent task ID; omit for top level
+- `previous` — new previous sibling task ID; omit for first position
+- `taskListId` — source list (default: @default)
 
 ### `complete-task`
 Mark a task as done.

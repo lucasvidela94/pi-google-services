@@ -3,8 +3,11 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/sombi/pi-google-services/internal/calendar"
 )
 
 // We test the service layer by using its tool definitions and handler routing.
@@ -26,8 +29,8 @@ func TestCalendarServiceScopes(t *testing.T) {
 func TestCalendarServiceTools(t *testing.T) {
 	cs := &CalendarService{}
 	tools := cs.Tools()
-	if len(tools) != 7 {
-		t.Errorf("expected 7 tools, got %d", len(tools))
+	if len(tools) != 8 {
+		t.Errorf("expected 8 tools, got %d", len(tools))
 	}
 
 	// Verify all expected tool names are present
@@ -38,6 +41,7 @@ func TestCalendarServiceTools(t *testing.T) {
 	for _, name := range []string{
 		"list-events", "create-event", "update-event",
 		"delete-event", "search-events", "list-calendars", "get-freebusy",
+		"list-event-colors",
 	} {
 		if !names[name] {
 			t.Errorf("missing tool: %s", name)
@@ -50,6 +54,55 @@ func TestCalendarServiceHandle_UnknownTool(t *testing.T) {
 	_, err := cs.Handle(context.TODO(), "nonexistent", nil)
 	if err == nil || err.Code != -32601 {
 		t.Errorf("expected -32601 error, got %+v", err)
+	}
+}
+
+// TestFormatEvents ensures event listings expose the event ID, so agents can
+// pass it to update-event/delete-event instead of recreating the event.
+func TestFormatEvents(t *testing.T) {
+	tests := []struct {
+		name     string
+		events   []*calendar.EventSummary
+		contains []string
+	}{
+		{
+			name:     "empty list",
+			events:   nil,
+			contains: []string{"No events found."},
+		},
+		{
+			name: "event shows ID, times and fields",
+			events: []*calendar.EventSummary{
+				{
+					ID:          "abc123",
+					Summary:     "Reunión",
+					Start:       "Thu Dec 17 10:00 +07",
+					End:         "Thu Dec 17 11:00 +07",
+					Description: "Notas",
+					Location:    "Oficina",
+				},
+			},
+			contains: []string{"Reunión", "abc123", "Thu Dec 17 10:00 +07", "Notas", "Oficina"},
+		},
+		{
+			name: "event shows color name and unknown colorId",
+			events: []*calendar.EventSummary{
+				{ID: "c1", Summary: "Red", Start: "a", End: "b", ColorID: "11"},
+				{ID: "c2", Summary: "Odd", Start: "a", End: "b", ColorID: "99"},
+			},
+			contains: []string{"🎨 Tomato (11)", "🎨 colorId: 99"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := formatEvents(tt.events)
+			for _, want := range tt.contains {
+				if !strings.Contains(got, want) {
+					t.Errorf("formatEvents output missing %q:\n%s", want, got)
+				}
+			}
+		})
 	}
 }
 
@@ -179,14 +232,14 @@ func TestServiceToolsCount(t *testing.T) {
 	docsLen := len((&DocsService{}).Tools())
 	sheetsLen := len((&SheetsService{}).Tools())
 
-	if calLen != 7 {
-		t.Errorf("Calendar: expected 7, got %d", calLen)
+	if calLen != 8 {
+		t.Errorf("Calendar: expected 8, got %d", calLen)
 	}
 	if gmailLen != 5 {
 		t.Errorf("Gmail: expected 5, got %d", gmailLen)
 	}
-	if tasksLen != 5 {
-		t.Errorf("Tasks: expected 5, got %d", tasksLen)
+	if tasksLen != 7 {
+		t.Errorf("Tasks: expected 7, got %d", tasksLen)
 	}
 	if driveLen != 6 {
 		t.Errorf("Drive: expected 6, got %d", driveLen)
@@ -204,8 +257,8 @@ func TestServiceToolsCount(t *testing.T) {
 		t.Errorf("Sheets: expected 2, got %d", sheetsLen)
 	}
 	total := calLen + gmailLen + tasksLen + driveLen + contactsLen + formsLen + docsLen + sheetsLen
-	if total != 36 {
-		t.Errorf("Total tools: expected 36 (7+5+5+6+3+5+3+2), got %d", total)
+	if total != 39 {
+		t.Errorf("Total tools: expected 39 (8+5+7+6+3+5+3+2), got %d", total)
 	}
 }
 

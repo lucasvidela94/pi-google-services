@@ -21,6 +21,7 @@ type Service struct {
 type TaskSummary struct {
 	ID      string `json:"id"`
 	Title   string `json:"title"`
+	Parent  string `json:"parent,omitempty"`
 	Notes   string `json:"notes,omitempty"`
 	Due     string `json:"due,omitempty"`
 	Status  string `json:"status"`
@@ -87,6 +88,9 @@ func (s *Service) ListTasks(ctx context.Context, taskListID, status string, maxR
 			Title:  t.Title,
 			Status: t.Status,
 		}
+		if t.Parent != "" {
+			s.Parent = t.Parent
+		}
 		if t.Notes != "" {
 			s.Notes = t.Notes
 		}
@@ -101,8 +105,9 @@ func (s *Service) ListTasks(ctx context.Context, taskListID, status string, maxR
 	return summaries, nil
 }
 
-// CreateTask creates a new task with an optional date-only due date (YYYY-MM-DD).
-func (s *Service) CreateTask(ctx context.Context, taskListID, title, notes, dueDate string) (*tasks.Task, error) {
+// CreateTask creates a new task with an optional date-only due date (YYYY-MM-DD)
+// and an optional parent task ID for subtasks.
+func (s *Service) CreateTask(ctx context.Context, taskListID, title, notes, dueDate, parent string) (*tasks.Task, error) {
 	if taskListID == "" {
 		taskListID = "@default"
 	}
@@ -117,13 +122,21 @@ func (s *Service) CreateTask(ctx context.Context, taskListID, title, notes, dueD
 		}
 		task.Due = apiDueDate
 	}
-	created, err := s.tasks.Insert(taskListID, task).Context(ctx).Do()
+	call := s.tasks.Insert(taskListID, task)
+	if parent != "" {
+		// parent is a query parameter on insert, not a body field.
+		call = call.Parent(parent)
+	}
+	created, err := call.Context(ctx).Do()
 	if err != nil {
 		return nil, fmt.Errorf("create task: %w", err)
 	}
 	return created, nil
 }
 
+// normalizeDueDate converts a date-only value (YYYY-MM-DD) to an RFC 3339
+// timestamp: Google Tasks requires RFC 3339 for due dates and records date
+// information only, discarding the time portion.
 func normalizeDueDate(dueDate string) (string, error) {
 	date, err := time.Parse("2006-01-02", dueDate)
 	if err == nil {
@@ -137,25 +150,61 @@ func normalizeDueDate(dueDate string) (string, error) {
 	return "", fmt.Errorf("invalid due date %q: expected YYYY-MM-DD", dueDate)
 }
 
-// UpdateTask updates title, notes, status, or due date.
+// UpdateTask updates only the fields provided (title, notes, status, due
+// date); untouched fields keep their current values. Use it to move a task to
+// another date in place instead of deleting and recreating it.
 func (s *Service) UpdateTask(ctx context.Context, taskListID, taskID, title, notes, status, dueDate string) (*tasks.Task, error) {
 	if taskListID == "" {
 		taskListID = "@default"
 	}
-	task := &tasks.Task{
-		Id:     taskID,
-		Title:  title,
-		Notes:  notes,
-		Status: status,
+	current, err := s.tasks.Get(taskListID, taskID).Context(ctx).Do()
+	if err != nil {
+		return nil, fmt.Errorf("get task: %w", err)
+	}
+	if title != "" {
+		current.Title = title
+	}
+	if notes != "" {
+		current.Notes = notes
+	}
+	if status != "" {
+		current.Status = status
 	}
 	if dueDate != "" {
-		task.Due = dueDate
+		apiDue, err := normalizeDueDate(dueDate)
+		if err != nil {
+			return nil, fmt.Errorf("normalize due date: %w", err)
+		}
+		current.Due = apiDue
 	}
-	updated, err := s.tasks.Update(taskListID, taskID, task).Context(ctx).Do()
+	updated, err := s.tasks.Update(taskListID, taskID, current).Context(ctx).Do()
 	if err != nil {
 		return nil, fmt.Errorf("update task: %w", err)
 	}
 	return updated, nil
+}
+
+// MoveTask moves a task to another task list or to another position within
+// its current list; parent and previous place it among sibling tasks.
+func (s *Service) MoveTask(ctx context.Context, taskListID, taskID, destinationTaskListID, parent, previous string) (*tasks.Task, error) {
+	if taskListID == "" {
+		taskListID = "@default"
+	}
+	call := s.tasks.Move(taskListID, taskID)
+	if destinationTaskListID != "" {
+		call = call.DestinationTasklist(destinationTaskListID)
+	}
+	if parent != "" {
+		call = call.Parent(parent)
+	}
+	if previous != "" {
+		call = call.Previous(previous)
+	}
+	moved, err := call.Context(ctx).Do()
+	if err != nil {
+		return nil, fmt.Errorf("move task: %w", err)
+	}
+	return moved, nil
 }
 
 // CompleteTask marks a task as done.

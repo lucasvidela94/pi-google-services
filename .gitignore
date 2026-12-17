@@ -1,6 +1,7 @@
 # Binary (built locally, not in repo)
 pi-google-services
 pi-google-services-*
+pi-google-services.exe
 
 # OAuth credentials (local dev override only — never commit)
 # Release binaries carry the public client ID baked in via ldflags
@@ -14,3 +15,5 @@ Thumbs.db
 
 # Generated caches
 .atl/
+
+tmp-*.txt

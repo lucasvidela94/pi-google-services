@@ -1,0 +1,16 @@
+# Working tree stays LF so gofmt/golangci-lint behave the same on
+# Windows and on Linux CI (checkout with core.autocrlf=true produced
+# CRLF copies and every CRLF file looked "unformatted" to gofmt).
+* text=auto eol=lf
+
+# Known binaries, never convert line endings.
+*.exe binary
+*.dll binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.ods binary
+*.zip binary
+*.pdf binary

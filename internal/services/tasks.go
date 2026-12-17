@@ -53,10 +53,42 @@ func (s *TasksService) Tools() []mcp.ToolDefinition {
 				Properties: map[string]mcp.PropertySchema{
 					"taskListId": {Type: "string", Description: "Task list ID (default: @default)"},
 					"title":      {Type: "string", Description: "Task title"},
+					"parent":     {Type: "string", Description: "Parent task ID to make this task a subtask; omit for top level"},
 					"notes":      {Type: "string", Description: "Optional notes"},
 					"dueDate":    {Type: "string", Description: "Due date (YYYY-MM-DD)"},
 				},
 				Required: []string{"title"},
+			},
+		},
+		{
+			Name:        "update-task",
+			Description: "Update an existing task in place: rename it, edit notes, change status or move it to another date (dueDate) without deleting and recreating it",
+			InputSchema: mcp.InputSchema{
+				Type: "object",
+				Properties: map[string]mcp.PropertySchema{
+					"taskListId": {Type: "string", Description: "Task list ID (default: @default)"},
+					"taskId":     {Type: "string", Description: "Task ID to update"},
+					"title":      {Type: "string", Description: "New title"},
+					"notes":      {Type: "string", Description: "New notes"},
+					"status":     {Type: "string", Description: "New status: needsAction or completed"},
+					"dueDate":    {Type: "string", Description: "New due date (YYYY-MM-DD) or RFC 3339 datetime to move the task in place"},
+				},
+				Required: []string{"taskId"},
+			},
+		},
+		{
+			Name:        "move-task",
+			Description: "Move a task to another task list or to another position within its list (parent/previous) without deleting and recreating it",
+			InputSchema: mcp.InputSchema{
+				Type: "object",
+				Properties: map[string]mcp.PropertySchema{
+					"taskListId":            {Type: "string", Description: "Source task list ID (default: @default)"},
+					"taskId":                {Type: "string", Description: "Task ID to move"},
+					"destinationTaskListId": {Type: "string", Description: "Destination task list ID; omit to move within the current list"},
+					"parent":                {Type: "string", Description: "New parent task ID; omit for top level"},
+					"previous":              {Type: "string", Description: "New previous sibling task ID; omit for first position"},
+				},
+				Required: []string{"taskId"},
 			},
 		},
 		{
@@ -94,6 +126,10 @@ func (s *TasksService) Handle(ctx context.Context, toolName string, params json.
 		return s.handleListTasks(ctx, params)
 	case "create-task":
 		return s.handleCreateTask(ctx, params)
+	case "update-task":
+		return s.handleUpdateTask(ctx, params)
+	case "move-task":
+		return s.handleMoveTask(ctx, params)
 	case "complete-task":
 		return s.handleCompleteTask(ctx, params)
 	case "delete-task":
@@ -149,6 +185,9 @@ func formatTaskSummaries(items []*tasks.TaskSummary) string {
 			status = "✅"
 		}
 		fmt.Fprintf(&b, "%d. %s %s (ID: %s)", i+1, status, t.Title, t.ID)
+		if t.Parent != "" {
+			fmt.Fprintf(&b, " (parent: %s)", t.Parent)
+		}
 		if t.Due != "" {
 			fmt.Fprintf(&b, " (due: %s)", t.Due)
 		}
@@ -170,6 +209,7 @@ func (s *TasksService) handleCreateTask(ctx context.Context, params json.RawMess
 		Title      string `json:"title"`
 		Notes      string `json:"notes"`
 		DueDate    string `json:"dueDate"`
+		Parent     string `json:"parent"`
 	}
 	if err := json.Unmarshal(params, &args); err != nil {
 		return nil, &mcp.RPCError{Code: -32602, Message: "Invalid arguments", Data: err.Error()}
@@ -178,7 +218,7 @@ func (s *TasksService) handleCreateTask(ctx context.Context, params json.RawMess
 		return nil, &mcp.RPCError{Code: -32602, Message: "title required"}
 	}
 
-	created, err := s.api.CreateTask(ctx, args.TaskListID, args.Title, args.Notes, args.DueDate)
+	created, err := s.api.CreateTask(ctx, args.TaskListID, args.Title, args.Notes, args.DueDate, args.Parent)
 	if err != nil {
 		return nil, &mcp.RPCError{Code: -32603, Message: "Failed to create task", Data: err.Error()}
 	}
@@ -188,6 +228,63 @@ func (s *TasksService) handleCreateTask(ctx context.Context, params json.RawMess
 		dueInfo = fmt.Sprintf("\n   Due: %s", created.Due)
 	}
 	return contentResponse(fmt.Sprintf("✅ Task created: %s%s\n   ID: %s", created.Title, dueInfo, created.Id)), nil
+}
+
+func (s *TasksService) handleUpdateTask(ctx context.Context, params json.RawMessage) (interface{}, *mcp.RPCError) {
+	var args struct {
+		TaskListID string `json:"taskListId"`
+		TaskID     string `json:"taskId"`
+		Title      string `json:"title"`
+		Notes      string `json:"notes"`
+		Status     string `json:"status"`
+		DueDate    string `json:"dueDate"`
+	}
+	if err := json.Unmarshal(params, &args); err != nil {
+		return nil, &mcp.RPCError{Code: -32602, Message: "Invalid arguments", Data: err.Error()}
+	}
+	if args.TaskID == "" {
+		return nil, &mcp.RPCError{Code: -32602, Message: "taskId required"}
+	}
+	if args.Title == "" && args.Notes == "" && args.Status == "" && args.DueDate == "" {
+		return nil, &mcp.RPCError{Code: -32602, Message: "at least one of title, notes, status, dueDate required"}
+	}
+
+	updated, err := s.api.UpdateTask(ctx, args.TaskListID, args.TaskID, args.Title, args.Notes, args.Status, args.DueDate)
+	if err != nil {
+		return nil, &mcp.RPCError{Code: -32603, Message: "Failed to update task", Data: err.Error()}
+	}
+
+	dueInfo := ""
+	if updated.Due != "" {
+		dueInfo = fmt.Sprintf("\n   Due: %s", updated.Due)
+	}
+	return contentResponse(fmt.Sprintf("✅ Task updated: %s%s\n   ID: %s", updated.Title, dueInfo, updated.Id)), nil
+}
+
+func (s *TasksService) handleMoveTask(ctx context.Context, params json.RawMessage) (interface{}, *mcp.RPCError) {
+	var args struct {
+		TaskListID            string `json:"taskListId"`
+		TaskID                string `json:"taskId"`
+		DestinationTaskListID string `json:"destinationTaskListId"`
+		Parent                string `json:"parent"`
+		Previous              string `json:"previous"`
+	}
+	if err := json.Unmarshal(params, &args); err != nil {
+		return nil, &mcp.RPCError{Code: -32602, Message: "Invalid arguments", Data: err.Error()}
+	}
+	if args.TaskID == "" {
+		return nil, &mcp.RPCError{Code: -32602, Message: "taskId required"}
+	}
+	if args.DestinationTaskListID == "" && args.Parent == "" && args.Previous == "" {
+		return nil, &mcp.RPCError{Code: -32602, Message: "at least one of destinationTaskListId, parent, previous required"}
+	}
+
+	moved, err := s.api.MoveTask(ctx, args.TaskListID, args.TaskID, args.DestinationTaskListID, args.Parent, args.Previous)
+	if err != nil {
+		return nil, &mcp.RPCError{Code: -32603, Message: "Failed to move task", Data: err.Error()}
+	}
+
+	return contentResponse(fmt.Sprintf("✅ Task moved: %s\n   ID: %s", moved.Title, moved.Id)), nil
 }
 
 func (s *TasksService) handleCompleteTask(ctx context.Context, params json.RawMessage) (interface{}, *mcp.RPCError) {

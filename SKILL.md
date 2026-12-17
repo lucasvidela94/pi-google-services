@@ -221,8 +221,8 @@ notes and status unless you change them. Google Tasks records date only:
 the time portion of a datetime due is discarded by the API.
 
 Examples:
-- "перенеси задачу на 25 декабря"
-- "move task X to 2026-12-25 18:00"
+- "move task X to 2026-12-25"
+- "move task X to 2026-12-25 18:00 in list B"
 
 Arguments:
 - `taskId` (required) — task to update (ID from `list-tasks`)
@@ -237,7 +237,7 @@ Move a task to another task list or to another position within its list
 (parent/previous) without deleting and recreating it.
 
 Examples:
-- "перенеси задачу в список B"
+- "move task X to list B"
 - "move task X to the top of list B"
 
 Arguments:

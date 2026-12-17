@@ -29,8 +29,8 @@ func TestCalendarServiceScopes(t *testing.T) {
 func TestCalendarServiceTools(t *testing.T) {
 	cs := &CalendarService{}
 	tools := cs.Tools()
-	if len(tools) != 7 {
-		t.Errorf("expected 7 tools, got %d", len(tools))
+	if len(tools) != 8 {
+		t.Errorf("expected 8 tools, got %d", len(tools))
 	}
 
 	// Verify all expected tool names are present
@@ -41,6 +41,7 @@ func TestCalendarServiceTools(t *testing.T) {
 	for _, name := range []string{
 		"list-events", "create-event", "update-event",
 		"delete-event", "search-events", "list-calendars", "get-freebusy",
+		"list-event-colors",
 	} {
 		if !names[name] {
 			t.Errorf("missing tool: %s", name)
@@ -82,6 +83,14 @@ func TestFormatEvents(t *testing.T) {
 				},
 			},
 			contains: []string{"Reunión", "abc123", "Thu Dec 17 10:00 +07", "Notas", "Oficina"},
+		},
+		{
+			name: "event shows color name and unknown colorId",
+			events: []*calendar.EventSummary{
+				{ID: "c1", Summary: "Red", Start: "a", End: "b", ColorID: "11"},
+				{ID: "c2", Summary: "Odd", Start: "a", End: "b", ColorID: "99"},
+			},
+			contains: []string{"🎨 Tomato (11)", "🎨 colorId: 99"},
 		},
 	}
 
@@ -223,8 +232,8 @@ func TestServiceToolsCount(t *testing.T) {
 	docsLen := len((&DocsService{}).Tools())
 	sheetsLen := len((&SheetsService{}).Tools())
 
-	if calLen != 7 {
-		t.Errorf("Calendar: expected 7, got %d", calLen)
+	if calLen != 8 {
+		t.Errorf("Calendar: expected 8, got %d", calLen)
 	}
 	if gmailLen != 5 {
 		t.Errorf("Gmail: expected 5, got %d", gmailLen)
@@ -248,8 +257,8 @@ func TestServiceToolsCount(t *testing.T) {
 		t.Errorf("Sheets: expected 2, got %d", sheetsLen)
 	}
 	total := calLen + gmailLen + tasksLen + driveLen + contactsLen + formsLen + docsLen + sheetsLen
-	if total != 36 {
-		t.Errorf("Total tools: expected 36 (7+5+5+6+3+5+3+2), got %d", total)
+	if total != 37 {
+		t.Errorf("Total tools: expected 37 (8+5+5+6+3+5+3+2), got %d", total)
 	}
 }
 

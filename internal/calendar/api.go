@@ -4,6 +4,8 @@ package calendar
 import (
 	"context"
 	"fmt"
+	"sort"
+	"strconv"
 	"time"
 
 	"golang.org/x/oauth2"
@@ -24,6 +26,7 @@ type EventSummary struct {
 	Start       string `json:"start"`
 	End         string `json:"end"`
 	Location    string `json:"location,omitempty"`
+	ColorID     string `json:"colorId,omitempty"`
 	HTMLLink    string `json:"html_link,omitempty"`
 	Attendees   int    `json:"attendees,omitempty"`
 	Creator     string `json:"creator,omitempty"`
@@ -64,6 +67,7 @@ func (s *Service) ListEvents(ctx context.Context, calendarID string, timeMin, ti
 		se := &EventSummary{
 			ID:       e.Id,
 			Summary:  e.Summary,
+			ColorID:  e.ColorId,
 			Start:    fmtDateTime(e.Start),
 			End:      fmtDateTime(e.End),
 			HTMLLink: e.HtmlLink,
@@ -166,6 +170,7 @@ func (s *Service) SearchEvents(ctx context.Context, query string, maxResults int
 		result = append(result, &EventSummary{
 			ID:      e.Id,
 			Summary: e.Summary,
+			ColorID: e.ColorId,
 			Start:   fmtDateTime(e.Start),
 			End:     fmtDateTime(e.End),
 		})
@@ -200,6 +205,34 @@ func (s *Service) GetFreeBusy(ctx context.Context, calendarIDs []string, timeMin
 		return nil, fmt.Errorf("freebusy: %w", err)
 	}
 	return resp.Calendars, nil
+}
+
+// EventColor is one entry of the global event color palette.
+type EventColor struct {
+	ID         string
+	Background string
+	Foreground string
+}
+
+// ListEventColors returns the global event color palette, sorted by color ID.
+func (s *Service) ListEventColors(ctx context.Context) ([]*EventColor, error) {
+	colors, err := s.svc.Colors.Get().Context(ctx).Do()
+	if err != nil {
+		return nil, fmt.Errorf("list event colors: %w", err)
+	}
+	result := make([]*EventColor, 0, len(colors.Event))
+	for id, c := range colors.Event {
+		result = append(result, &EventColor{ID: id, Background: c.Background, Foreground: c.Foreground})
+	}
+	sort.Slice(result, func(i, j int) bool {
+		a, aerr := strconv.Atoi(result[i].ID)
+		b, berr := strconv.Atoi(result[j].ID)
+		if aerr != nil || berr != nil {
+			return result[i].ID < result[j].ID
+		}
+		return a < b
+	})
+	return result, nil
 }
 
 func fmtDateTime(dt *gcal.EventDateTime) string {

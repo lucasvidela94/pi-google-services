@@ -47,6 +47,7 @@ Arguments:
 - `description` — event description
 - `location` — event location
 - `calendarId` — target calendar (default: primary)
+- `colorId` — event color ID (1-11); see `list-event-colors` for names and hex values
 
 ### `update-event`
 Modify an existing event. To move/reschedule an event, use this instead of
@@ -61,6 +62,7 @@ Arguments:
 - `eventId` (required) — event to modify
 - `summary`, `startTime`, `endTime` — fields to update
 - `calendarId` — target calendar (default: primary)
+- `colorId` — recolor the event (1-11); see `list-event-colors`
 
 ### `delete-event`
 Remove an event.
@@ -101,6 +103,13 @@ Examples:
 Arguments:
 - `timeMin`, `timeMax` — range to check
 - `calendarIds` — comma-separated calendar IDs
+
+### `list-event-colors`
+List the global event color palette: colorId, UI name and hex background.
+
+Examples:
+- "qué colores puedo usar en eventos?"
+- "lista la paleta de colores de eventos"
 
 ## Gmail tools
 

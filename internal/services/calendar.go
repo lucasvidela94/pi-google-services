@@ -59,6 +59,7 @@ func (s *CalendarService) Tools() []mcp.ToolDefinition {
 					"startTime":   {Type: "string", Description: "Start time (ISO 8601)"},
 					"endTime":     {Type: "string", Description: "End time (ISO 8601)"},
 					"location":    {Type: "string", Description: "Event location"},
+					"colorId":     {Type: "string", Description: "Event color ID (1-11) from the event palette; use list-event-colors for names and hex values"},
 					"attendees":   {Type: "string", Description: "Comma-separated email addresses"},
 					"withMeet":    {Type: "boolean", Description: "Add Google Meet link (default: false)"},
 				},
@@ -76,6 +77,7 @@ func (s *CalendarService) Tools() []mcp.ToolDefinition {
 					"summary":    {Type: "string", Description: "New title"},
 					"startTime":  {Type: "string", Description: "New start time (ISO 8601)"},
 					"endTime":    {Type: "string", Description: "New end time (ISO 8601)"},
+					"colorId":    {Type: "string", Description: "New event color ID (1-11); use list-event-colors for names and hex values"},
 				},
 				Required: []string{"eventId"},
 			},
@@ -121,6 +123,14 @@ func (s *CalendarService) Tools() []mcp.ToolDefinition {
 				},
 			},
 		},
+		{
+			Name:        "list-event-colors",
+			Description: "List the global event color palette: colorId, UI name and hex background for every event color",
+			InputSchema: mcp.InputSchema{
+				Type:       "object",
+				Properties: map[string]mcp.PropertySchema{},
+			},
+		},
 	}
 }
 
@@ -140,6 +150,8 @@ func (s *CalendarService) Handle(ctx context.Context, toolName string, params js
 		return s.handleListCalendars(ctx, params)
 	case "get-freebusy":
 		return s.handleFreeBusy(ctx, params)
+	case "list-event-colors":
+		return s.handleListEventColors(ctx, params)
 	default:
 		return nil, &mcp.RPCError{Code: -32601, Message: fmt.Sprintf("Calendar tool not found: %s", toolName)}
 	}
@@ -190,6 +202,7 @@ func (s *CalendarService) handleCreateEvent(ctx context.Context, params json.Raw
 		Location    string `json:"location"`
 		Attendees   string `json:"attendees"`
 		WithMeet    bool   `json:"withMeet"`
+		ColorID     string `json:"colorId"`
 	}
 	if err := json.Unmarshal(params, &args); err != nil {
 		return nil, &mcp.RPCError{Code: -32602, Message: "Invalid arguments", Data: err.Error()}
@@ -213,6 +226,7 @@ func (s *CalendarService) handleCreateEvent(ctx context.Context, params json.Raw
 			}
 		}
 	}
+	setEventColor(event, args.ColorID)
 
 	created, err := s.api.CreateEvent(ctx, args.CalendarID, event, args.WithMeet)
 	if err != nil {
@@ -242,6 +256,7 @@ func (s *CalendarService) handleUpdateEvent(ctx context.Context, params json.Raw
 		Summary    string `json:"summary"`
 		StartTime  string `json:"startTime"`
 		EndTime    string `json:"endTime"`
+		ColorID    string `json:"colorId"`
 	}
 	if err := json.Unmarshal(params, &args); err != nil {
 		return nil, &mcp.RPCError{Code: -32602, Message: "Invalid arguments", Data: err.Error()}
@@ -266,6 +281,7 @@ func (s *CalendarService) handleUpdateEvent(ctx context.Context, params json.Raw
 	if args.EndTime != "" {
 		event.End = &gcal.EventDateTime{DateTime: args.EndTime}
 	}
+	setEventColor(event, args.ColorID)
 
 	updated, err := s.api.UpdateEvent(ctx, args.CalendarID, args.EventID, event)
 	if err != nil {
@@ -378,6 +394,48 @@ func (s *CalendarService) handleFreeBusy(ctx context.Context, params json.RawMes
 	return contentResponse(b.String()), nil
 }
 
+func (s *CalendarService) handleListEventColors(ctx context.Context, _ json.RawMessage) (interface{}, *mcp.RPCError) {
+	colors, err := s.api.ListEventColors(ctx)
+	if err != nil {
+		return nil, &mcp.RPCError{Code: -32603, Message: "Failed to list event colors", Data: err.Error()}
+	}
+	var b strings.Builder
+	for _, c := range colors {
+		name := eventColorName(c.ID)
+		if name == "" {
+			name = "Unknown"
+		}
+		fmt.Fprintf(&b, "🎨 %s (%s): %s\n", name, c.ID, c.Background)
+	}
+	return contentResponse(b.String()), nil
+}
+
+// setEventColor applies the requested colorId to an event, if provided.
+func setEventColor(event *gcal.Event, colorID string) {
+	if colorID != "" {
+		event.ColorId = colorID
+	}
+}
+
+// eventColorName maps a palette colorId to the name used by the Google
+// Calendar UI. The map is function-local to avoid adding a package global.
+func eventColorName(id string) string {
+	names := map[string]string{
+		"1":  "Lavender",
+		"2":  "Sage",
+		"3":  "Grape",
+		"4":  "Flamingo",
+		"5":  "Banana",
+		"6":  "Tangerine",
+		"7":  "Peacock",
+		"8":  "Graphite",
+		"9":  "Blueberry",
+		"10": "Basil",
+		"11": "Tomato",
+	}
+	return names[id]
+}
+
 // helpers
 
 func contentResponse(text string) map[string]interface{} {
@@ -401,6 +459,13 @@ func formatEvents(events []*calendar.EventSummary) string {
 		}
 		if e.Location != "" {
 			fmt.Fprintf(&b, "\n   📍 %s", e.Location)
+		}
+		if e.ColorID != "" {
+			if name := eventColorName(e.ColorID); name != "" {
+				fmt.Fprintf(&b, "\n   🎨 %s (%s)", name, e.ColorID)
+			} else {
+				fmt.Fprintf(&b, "\n   🎨 colorId: %s", e.ColorID)
+			}
 		}
 		b.WriteString("\n")
 	}

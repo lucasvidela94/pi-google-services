@@ -60,7 +60,7 @@ Examples:
 
 Arguments:
 - `eventId` (required) — event to modify
-- `summary`, `startTime`, `endTime` — fields to update
+- `summary`, `startTime`, `endTime`, `location` — fields to update
 - `calendarId` — target calendar (default: primary)
 - `colorId` — recolor the event (1-11); see `list-event-colors`
 

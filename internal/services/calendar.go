@@ -78,6 +78,7 @@ func (s *CalendarService) Tools() []mcp.ToolDefinition {
 					"startTime":  {Type: "string", Description: "New start time (ISO 8601)"},
 					"endTime":    {Type: "string", Description: "New end time (ISO 8601)"},
 					"colorId":    {Type: "string", Description: "New event color ID (1-11); use list-event-colors for names and hex values"},
+					"location":   {Type: "string", Description: "New event location"},
 				},
 				Required: []string{"eventId"},
 			},
@@ -257,6 +258,7 @@ func (s *CalendarService) handleUpdateEvent(ctx context.Context, params json.Raw
 		StartTime  string `json:"startTime"`
 		EndTime    string `json:"endTime"`
 		ColorID    string `json:"colorId"`
+		Location   string `json:"location"`
 	}
 	if err := json.Unmarshal(params, &args); err != nil {
 		return nil, &mcp.RPCError{Code: -32602, Message: "Invalid arguments", Data: err.Error()}
@@ -280,6 +282,9 @@ func (s *CalendarService) handleUpdateEvent(ctx context.Context, params json.Raw
 	}
 	if args.EndTime != "" {
 		event.End = &gcal.EventDateTime{DateTime: args.EndTime}
+	}
+	if args.Location != "" {
+		event.Location = args.Location
 	}
 	setEventColor(event, args.ColorID)
 

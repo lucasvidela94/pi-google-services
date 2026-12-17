@@ -15,3 +15,5 @@ Thumbs.db
 
 # Generated caches
 .atl/
+
+tmp-*.txt

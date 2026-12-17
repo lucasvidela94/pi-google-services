@@ -210,6 +210,7 @@ Examples:
 Arguments:
 - `title` (required) — task title
 - `taskListId` — target list (default: @default)
+- `parent` — parent task ID; makes the new task a subtask of it
 - `notes` — optional description
 - `dueDate` — due date (YYYY-MM-DD)
 

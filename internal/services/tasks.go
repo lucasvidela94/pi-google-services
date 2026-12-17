@@ -53,6 +53,7 @@ func (s *TasksService) Tools() []mcp.ToolDefinition {
 				Properties: map[string]mcp.PropertySchema{
 					"taskListId": {Type: "string", Description: "Task list ID (default: @default)"},
 					"title":      {Type: "string", Description: "Task title"},
+					"parent":     {Type: "string", Description: "Parent task ID to make this task a subtask; omit for top level"},
 					"notes":      {Type: "string", Description: "Optional notes"},
 					"dueDate":    {Type: "string", Description: "Due date (YYYY-MM-DD)"},
 				},
@@ -184,6 +185,9 @@ func formatTaskSummaries(items []*tasks.TaskSummary) string {
 			status = "✅"
 		}
 		fmt.Fprintf(&b, "%d. %s %s (ID: %s)", i+1, status, t.Title, t.ID)
+		if t.Parent != "" {
+			fmt.Fprintf(&b, " (parent: %s)", t.Parent)
+		}
 		if t.Due != "" {
 			fmt.Fprintf(&b, " (due: %s)", t.Due)
 		}
@@ -205,6 +209,7 @@ func (s *TasksService) handleCreateTask(ctx context.Context, params json.RawMess
 		Title      string `json:"title"`
 		Notes      string `json:"notes"`
 		DueDate    string `json:"dueDate"`
+		Parent     string `json:"parent"`
 	}
 	if err := json.Unmarshal(params, &args); err != nil {
 		return nil, &mcp.RPCError{Code: -32602, Message: "Invalid arguments", Data: err.Error()}
@@ -213,7 +218,7 @@ func (s *TasksService) handleCreateTask(ctx context.Context, params json.RawMess
 		return nil, &mcp.RPCError{Code: -32602, Message: "title required"}
 	}
 
-	created, err := s.api.CreateTask(ctx, args.TaskListID, args.Title, args.Notes, args.DueDate)
+	created, err := s.api.CreateTask(ctx, args.TaskListID, args.Title, args.Notes, args.DueDate, args.Parent)
 	if err != nil {
 		return nil, &mcp.RPCError{Code: -32603, Message: "Failed to create task", Data: err.Error()}
 	}

@@ -21,6 +21,7 @@ type Service struct {
 type TaskSummary struct {
 	ID      string `json:"id"`
 	Title   string `json:"title"`
+	Parent  string `json:"parent,omitempty"`
 	Notes   string `json:"notes,omitempty"`
 	Due     string `json:"due,omitempty"`
 	Status  string `json:"status"`
@@ -87,6 +88,9 @@ func (s *Service) ListTasks(ctx context.Context, taskListID, status string, maxR
 			Title:  t.Title,
 			Status: t.Status,
 		}
+		if t.Parent != "" {
+			s.Parent = t.Parent
+		}
 		if t.Notes != "" {
 			s.Notes = t.Notes
 		}
@@ -101,8 +105,9 @@ func (s *Service) ListTasks(ctx context.Context, taskListID, status string, maxR
 	return summaries, nil
 }
 
-// CreateTask creates a new task with an optional date-only due date (YYYY-MM-DD).
-func (s *Service) CreateTask(ctx context.Context, taskListID, title, notes, dueDate string) (*tasks.Task, error) {
+// CreateTask creates a new task with an optional date-only due date (YYYY-MM-DD)
+// and an optional parent task ID for subtasks.
+func (s *Service) CreateTask(ctx context.Context, taskListID, title, notes, dueDate, parent string) (*tasks.Task, error) {
 	if taskListID == "" {
 		taskListID = "@default"
 	}
@@ -117,7 +122,12 @@ func (s *Service) CreateTask(ctx context.Context, taskListID, title, notes, dueD
 		}
 		task.Due = apiDueDate
 	}
-	created, err := s.tasks.Insert(taskListID, task).Context(ctx).Do()
+	call := s.tasks.Insert(taskListID, task)
+	if parent != "" {
+		// parent is a query parameter on insert, not a body field.
+		call = call.Parent(parent)
+	}
+	created, err := call.Context(ctx).Do()
 	if err != nil {
 		return nil, fmt.Errorf("create task: %w", err)
 	}

@@ -124,6 +124,9 @@ func (s *Service) CreateTask(ctx context.Context, taskListID, title, notes, dueD
 	return created, nil
 }
 
+// normalizeDueDate converts a date-only value (YYYY-MM-DD) to an RFC 3339
+// timestamp: Google Tasks requires RFC 3339 for due dates and records date
+// information only, discarding the time portion.
 func normalizeDueDate(dueDate string) (string, error) {
 	date, err := time.Parse("2006-01-02", dueDate)
 	if err == nil {
@@ -137,21 +140,34 @@ func normalizeDueDate(dueDate string) (string, error) {
 	return "", fmt.Errorf("invalid due date %q: expected YYYY-MM-DD", dueDate)
 }
 
-// UpdateTask updates title, notes, status, or due date.
+// UpdateTask updates only the fields provided (title, notes, status, due
+// date); untouched fields keep their current values. Use it to move a task to
+// another date in place instead of deleting and recreating it.
 func (s *Service) UpdateTask(ctx context.Context, taskListID, taskID, title, notes, status, dueDate string) (*tasks.Task, error) {
 	if taskListID == "" {
 		taskListID = "@default"
 	}
-	task := &tasks.Task{
-		Id:     taskID,
-		Title:  title,
-		Notes:  notes,
-		Status: status,
+	current, err := s.tasks.Get(taskListID, taskID).Context(ctx).Do()
+	if err != nil {
+		return nil, fmt.Errorf("get task: %w", err)
+	}
+	if title != "" {
+		current.Title = title
+	}
+	if notes != "" {
+		current.Notes = notes
+	}
+	if status != "" {
+		current.Status = status
 	}
 	if dueDate != "" {
-		task.Due = dueDate
+		apiDue, err := normalizeDueDate(dueDate)
+		if err != nil {
+			return nil, fmt.Errorf("normalize due date: %w", err)
+		}
+		current.Due = apiDue
 	}
-	updated, err := s.tasks.Update(taskListID, taskID, task).Context(ctx).Do()
+	updated, err := s.tasks.Update(taskListID, taskID, current).Context(ctx).Do()
 	if err != nil {
 		return nil, fmt.Errorf("update task: %w", err)
 	}

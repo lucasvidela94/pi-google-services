@@ -60,6 +60,22 @@ func (s *TasksService) Tools() []mcp.ToolDefinition {
 			},
 		},
 		{
+			Name:        "update-task",
+			Description: "Update an existing task in place: rename it, edit notes, change status or move it to another date (dueDate) without deleting and recreating it",
+			InputSchema: mcp.InputSchema{
+				Type: "object",
+				Properties: map[string]mcp.PropertySchema{
+					"taskListId": {Type: "string", Description: "Task list ID (default: @default)"},
+					"taskId":     {Type: "string", Description: "Task ID to update"},
+					"title":      {Type: "string", Description: "New title"},
+					"notes":      {Type: "string", Description: "New notes"},
+					"status":     {Type: "string", Description: "New status: needsAction or completed"},
+					"dueDate":    {Type: "string", Description: "New due date (YYYY-MM-DD) or RFC 3339 datetime to move the task in place"},
+				},
+				Required: []string{"taskId"},
+			},
+		},
+		{
 			Name:        "complete-task",
 			Description: "Mark a task as completed",
 			InputSchema: mcp.InputSchema{
@@ -94,6 +110,8 @@ func (s *TasksService) Handle(ctx context.Context, toolName string, params json.
 		return s.handleListTasks(ctx, params)
 	case "create-task":
 		return s.handleCreateTask(ctx, params)
+	case "update-task":
+		return s.handleUpdateTask(ctx, params)
 	case "complete-task":
 		return s.handleCompleteTask(ctx, params)
 	case "delete-task":
@@ -188,6 +206,37 @@ func (s *TasksService) handleCreateTask(ctx context.Context, params json.RawMess
 		dueInfo = fmt.Sprintf("\n   Due: %s", created.Due)
 	}
 	return contentResponse(fmt.Sprintf("✅ Task created: %s%s\n   ID: %s", created.Title, dueInfo, created.Id)), nil
+}
+
+func (s *TasksService) handleUpdateTask(ctx context.Context, params json.RawMessage) (interface{}, *mcp.RPCError) {
+	var args struct {
+		TaskListID string `json:"taskListId"`
+		TaskID     string `json:"taskId"`
+		Title      string `json:"title"`
+		Notes      string `json:"notes"`
+		Status     string `json:"status"`
+		DueDate    string `json:"dueDate"`
+	}
+	if err := json.Unmarshal(params, &args); err != nil {
+		return nil, &mcp.RPCError{Code: -32602, Message: "Invalid arguments", Data: err.Error()}
+	}
+	if args.TaskID == "" {
+		return nil, &mcp.RPCError{Code: -32602, Message: "taskId required"}
+	}
+	if args.Title == "" && args.Notes == "" && args.Status == "" && args.DueDate == "" {
+		return nil, &mcp.RPCError{Code: -32602, Message: "at least one of title, notes, status, dueDate required"}
+	}
+
+	updated, err := s.api.UpdateTask(ctx, args.TaskListID, args.TaskID, args.Title, args.Notes, args.Status, args.DueDate)
+	if err != nil {
+		return nil, &mcp.RPCError{Code: -32603, Message: "Failed to update task", Data: err.Error()}
+	}
+
+	dueInfo := ""
+	if updated.Due != "" {
+		dueInfo = fmt.Sprintf("\n   Due: %s", updated.Due)
+	}
+	return contentResponse(fmt.Sprintf("✅ Task updated: %s%s\n   ID: %s", updated.Title, dueInfo, updated.Id)), nil
 }
 
 func (s *TasksService) handleCompleteTask(ctx context.Context, params json.RawMessage) (interface{}, *mcp.RPCError) {

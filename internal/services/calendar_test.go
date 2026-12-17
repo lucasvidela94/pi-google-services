@@ -238,8 +238,8 @@ func TestServiceToolsCount(t *testing.T) {
 	if gmailLen != 5 {
 		t.Errorf("Gmail: expected 5, got %d", gmailLen)
 	}
-	if tasksLen != 5 {
-		t.Errorf("Tasks: expected 5, got %d", tasksLen)
+	if tasksLen != 6 {
+		t.Errorf("Tasks: expected 6, got %d", tasksLen)
 	}
 	if driveLen != 6 {
 		t.Errorf("Drive: expected 6, got %d", driveLen)
@@ -257,8 +257,8 @@ func TestServiceToolsCount(t *testing.T) {
 		t.Errorf("Sheets: expected 2, got %d", sheetsLen)
 	}
 	total := calLen + gmailLen + tasksLen + driveLen + contactsLen + formsLen + docsLen + sheetsLen
-	if total != 37 {
-		t.Errorf("Total tools: expected 37 (8+5+5+6+3+5+3+2), got %d", total)
+	if total != 38 {
+		t.Errorf("Total tools: expected 38 (8+5+6+6+3+5+3+2), got %d", total)
 	}
 }
 

@@ -213,6 +213,24 @@ Arguments:
 - `notes` — optional description
 - `dueDate` — due date (YYYY-MM-DD)
 
+### `update-task`
+Update an existing task in place. To move a task to another date,
+use this instead of deleting and recreating it — the task keeps its ID,
+notes and status unless you change them. Google Tasks records date only:
+the time portion of a datetime due is discarded by the API.
+
+Examples:
+- "перенеси задачу на 25 декабря"
+- "move task X to 2026-12-25 18:00"
+
+Arguments:
+- `taskId` (required) — task to update (ID from `list-tasks`)
+- `dueDate` — new due date (YYYY-MM-DD) or RFC 3339 datetime; moves the task in place
+- `title` — new title
+- `notes` — new notes
+- `status` — new status: needsAction or completed
+- `taskListId` — target list (default: @default)
+
 ### `complete-task`
 Mark a task as done.
 
